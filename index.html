@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHAMBER PARTY — 3D Industrial Multiplayer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="hud">
+      <div class="hud-left">
+        <span class="brand">⚙ CHAMBER PARTY 3D</span>
+        <span class="pill" id="hud-round">TEST CHAMBER</span>
+        <span class="pill" id="hud-alive">Alive: —</span>
+        <span class="pill net offline" id="hud-net">Offline</span>
+      </div>
+      <div class="hud-center" id="hud-hint">WASD / Arrows Move · Space Jump · Click / E Shove</div>
+      <div class="hud-right">
+        <span class="pill warn hidden" id="hud-fuse">💣 11.0s</span>
+        <button class="btn-sm" id="btn-mute" type="button">🔊 M</button>
+      </div>
+    </header>
+
+    <main class="stage" id="viewport">
+      <!-- Subtle CRT scanlines -->
+      <div class="crt-scan"></div>
+
+      <!-- Live In-Game Status / Elimination Banner -->
+      <div class="toast hidden" id="toast"></div>
+
+      <!-- Hazard Roulette Action Panel -->
+      <div class="roulette-panel hidden" id="roulette-panel">
+        <div class="r-info" id="r-info">2 LIVE · 4 BLANK</div>
+        <div class="r-turn" id="r-turn">YOUR TURN — CHOOSE</div>
+        <div class="r-actions" id="r-actions"></div>
+      </div>
+
+      <!-- Eliminated Spectator Bar -->
+      <div class="spec-bar hidden" id="spec-bar">
+        <span class="spec-tag">☠ ELIMINATED · SPECTATING</span>
+        <span class="spec-name" id="spec-name">—</span>
+        <button class="btn-sm" id="btn-spec-prev" type="button">◀ Prev</button>
+        <button class="btn-sm" id="btn-spec-next" type="button">Next ▶</button>
+      </div>
+
+      <!-- Main Menu -->
+      <div class="overlay" id="overlay-menu">
+        <div class="card">
+          <span class="eyebrow">INDUSTRIAL SURVIVAL PROTOCOL // 3D WEBGL</span>
+          <h1>CHAMBER PARTY</h1>
+          <p class="sub">High-stakes low-poly 3D industrial minigames with friends. Survive Crusher Grid, Laser Sweep, Hot Core, and Hazard Roulette.</p>
+
+          <div class="profile-row">
+            <input id="input-name" type="text" maxlength="16" placeholder="Subject Name..." value="Subject-01" />
+            <div class="swatches" id="color-swatches"></div>
+          </div>
+
+          <div class="mp-box">
+            <div class="mp-status" id="menu-net">Connecting to chamber server...</div>
+            <div class="btn-row">
+              <button class="btn-primary" id="btn-create" type="button">Create Private Chamber<small>Password-protected · Invite URL</small></button>
+              <button class="btn-accent" id="btn-quick" type="button">Quick Public Match<small>Join open chamber</small></button>
+            </div>
+            <div class="join-row">
+              <input id="input-code" type="text" maxlength="6" placeholder="Room Key (e.g. X7K2)" />
+              <input id="input-pass" type="password" maxlength="24" placeholder="Password (optional)" />
+              <button class="btn-sec" id="btn-join" type="button">Join</button>
+            </div>
+            <div class="err-msg hidden" id="menu-err"></div>
+          </div>
+
+          <div class="solo-box">
+            <div class="solo-top">
+              <span><b>Solo Practice vs 3 AI Bots</b> (Works Offline)</span>
+              <select id="sel-solo-mode">
+                <option value="party">Full 4-Round Party</option>
+                <option value="crusher">⚙️ Crusher Grid</option>
+                <option value="laser">⚡ Laser Sweep</option>
+                <option value="hotcore">💣 Hot Core</option>
+                <option value="roulette">🎲 Hazard Roulette</option>
+              </select>
+            </div>
+            <button class="btn-solo" id="btn-solo" type="button">▶ Launch 3D Test Chamber (Solo vs Bots)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Private Room Lobby -->
+      <div class="overlay hidden" id="overlay-lobby">
+        <div class="card">
+          <div class="lobby-top">
+            <div>
+              <span class="eyebrow" id="lobby-tag">PRIVATE CHAMBER</span>
+              <h2>Chamber Key: <span class="code-txt" id="lobby-code">----</span></h2>
+            </div>
+            <button class="btn-sm copy-btn" id="btn-copy" type="button">📋 Copy Invite Link</button>
+          </div>
+
+          <div class="roster-hdr">
+            <span class="live-dot"></span>
+            <span id="lobby-count">Subjects in Chamber (1 / 6)</span>
+          </div>
+          <div class="roster" id="lobby-roster"></div>
+
+          <div class="host-row" id="host-row">
+            <label>Mode:</label>
+            <select id="sel-room-mode">
+              <option value="party">Full 4-Round Party (All Minigames)</option>
+              <option value="crusher">⚙️ Crusher Grid Only</option>
+              <option value="laser">⚡ Laser Sweep Only</option>
+              <option value="hotcore">💣 Hot Core Only</option>
+              <option value="roulette">🎲 Hazard Roulette Only</option>
+            </select>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-start" type="button">Initiate Test Protocol</button>
+            <button class="btn-sec" id="btn-leave" type="button">Leave Chamber</button>
+          </div>
+          <p class="wait-txt hidden" id="wait-host">Waiting for Chamber Host to initiate...</p>
+        </div>
+      </div>
+
+      <!-- Round Intermission / Final Scoreboard -->
+      <div class="overlay hidden" id="overlay-board">
+        <div class="card">
+          <span class="eyebrow" id="board-eyebrow">ROUND COMPLETE</span>
+          <h1 id="board-title">Survivor!</h1>
+          <div class="scoreboard" id="scoreboard"></div>
+          <div class="btn-row">
+            <button class="btn-primary" id="btn-next" type="button">Next Minigame →</button>
+            <button class="btn-sec" id="btn-board-menu" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="audio.js"></script>
+  <script src="net.js"></script>
+  <script src="world3d.js"></script>
+  <script src="minigames.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
