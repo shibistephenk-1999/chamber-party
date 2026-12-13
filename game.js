@@ -23,6 +23,11 @@
     rActions: document.getElementById("r-actions"),
     specBar: document.getElementById("spec-bar"),
     specName: document.getElementById("spec-name"),
+    touchHud: document.getElementById("touch-hud"),
+    joyBase: document.getElementById("joy-base"),
+    joyKnob: document.getElementById("joy-knob"),
+    tJump: document.getElementById("t-jump"),
+    tPush: document.getElementById("t-push"),
     name: document.getElementById("input-name"),
     swatches: document.getElementById("color-swatches"),
     menuNet: document.getElementById("menu-net"),
@@ -173,6 +178,8 @@
   }
 
   const keys = new Set();
+  const touchInput = { x: 0, z: 0, jump: false, push: false, joyId: null };
+  let isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0) || window.matchMedia("(pointer: coarse)").matches;
   let isMultiplayer = false;
   let currentRoom = null;
   let state = "menu"; // menu | lobby | playing | board
@@ -244,6 +251,9 @@
     ui.board.classList.add("hidden");
     ui.specBar.classList.add("hidden");
     ui.rPanel.classList.toggle("hidden", mode !== "roulette");
+    ui.touchHud.classList.toggle("hidden", !isTouchDevice || mode === "roulette");
+    ui.tPush.classList.toggle("hidden", mode === "hotcore" || mode === "roulette");
+    touchInput.x = 0; touchInput.z = 0; touchInput.jump = false; touchInput.push = false; touchInput.joyId = null;
     ChamberAudio.init();
     showToast(
       mode === "laser"
@@ -280,6 +290,7 @@
     state = "board";
     ui.rPanel.classList.add("hidden");
     ui.specBar.classList.add("hidden");
+    ui.touchHud.classList.add("hidden");
     const alive = subjects.filter((s) => s.alive);
     const winner = alive[0] || null;
     if (winner) winner.score += 3;
@@ -522,15 +533,19 @@
         s.z += (s.netT.z - s.z) * blend;
         s.yaw = s.netT.yaw;
       } else if (s.isPlayer) {
-        const mx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
-        const mz = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
-        const len = Math.hypot(mx, mz) || 1;
+        const kbX = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
+        const kbZ = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
+        const rawX = kbX !== 0 ? kbX : touchInput.x;
+        const rawZ = kbZ !== 0 ? kbZ : touchInput.z;
+        const len = Math.hypot(rawX, rawZ);
+        const mx = len > 1 ? rawX / len : rawX;
+        const mz = len > 1 ? rawZ / len : rawZ;
         const hasNearbyRival = subjects.some((o) => o !== s && o.alive && Math.hypot(o.x - s.x, o.z - s.z) < 2.65);
-        const wantPush = keys.has("Space") || keys.has("KeyE");
-        const wantJump = keys.has("ShiftLeft") || keys.has("ShiftRight") || keys.has("KeyQ")
+        const wantPush = keys.has("Space") || keys.has("KeyE") || touchInput.push;
+        const wantJump = keys.has("ShiftLeft") || keys.has("ShiftRight") || keys.has("KeyQ") || touchInput.jump
           || (Minigames.getMode() === "laser" && keys.has("Space") && !hasNearbyRival);
         updateSubjectPhysics(s, dt, {
-          mx: mx / len, mz: mz / len,
+          mx, mz,
           jump: wantJump,
           shove: wantPush,
           sprint: Minigames.getMode() === "hotcore"
@@ -567,6 +582,7 @@
 
     // Eliminated Spectator Cam
     if (player && !player.alive && aliveList.length > 0) {
+      ui.touchHud.classList.add("hidden");
       if (!specTarget || !specTarget.alive) specTarget = aliveList[0];
       ui.specBar.classList.remove("hidden");
       ui.specName.textContent = specTarget.name;
@@ -657,6 +673,7 @@
 
   ChamberNet.on("left", () => {
     currentRoom = null; state = "menu";
+    ui.touchHud.classList.add("hidden");
     ui.lobby.classList.add("hidden"); ui.board.classList.add("hidden"); ui.menu.classList.remove("hidden");
   });
 
@@ -737,6 +754,7 @@
     state = "board";
     ui.rPanel.classList.add("hidden");
     ui.specBar.classList.add("hidden");
+    ui.touchHud.classList.add("hidden");
     ChamberAudio.win();
     const isHost = currentRoom && currentRoom.hostId === ChamberNet.getId();
     renderScoreboard(
@@ -752,6 +770,7 @@
     state = "board";
     ui.rPanel.classList.add("hidden");
     ui.specBar.classList.add("hidden");
+    ui.touchHud.classList.add("hidden");
     ChamberAudio.win();
     const isHost = currentRoom && currentRoom.hostId === ChamberNet.getId();
     const champ = msg.players[0];
@@ -763,6 +782,59 @@
       "Return to Chamber Lobby"
     );
   });
+
+  // ---- Multi-Touch Mobile Joystick & Jump/Push Buttons ----
+  function updateJoy(t) {
+    const rect = ui.joyBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.42;
+    let dx = t.clientX - cx, dy = t.clientY - cy;
+    const d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+    ui.joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    touchInput.x = dx / maxR;
+    touchInput.z = dy / maxR;
+  }
+  function resetJoy() {
+    touchInput.joyId = null; touchInput.x = 0; touchInput.z = 0;
+    ui.joyKnob.style.transform = "translate(0px, 0px)";
+  }
+  window.addEventListener("touchstart", () => {
+    if (!isTouchDevice) {
+      isTouchDevice = true;
+      if (state === "playing" && Minigames.getMode() !== "roulette" && player && player.alive) {
+        ui.touchHud.classList.remove("hidden");
+      }
+    }
+  }, { passive: true, once: true });
+
+  ui.joyBase.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    if (touchInput.joyId === null && e.changedTouches.length) {
+      touchInput.joyId = e.changedTouches[0].identifier;
+      updateJoy(e.changedTouches[0]);
+    }
+  }, { passive: false });
+  ui.joyBase.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) if (t.identifier === touchInput.joyId) updateJoy(t);
+  }, { passive: false });
+  ui.joyBase.addEventListener("touchend", (e) => {
+    for (const t of e.changedTouches) if (t.identifier === touchInput.joyId) resetJoy();
+  });
+  ui.joyBase.addEventListener("touchcancel", resetJoy);
+
+  ui.tJump.addEventListener("touchstart", (e) => {
+    e.preventDefault(); touchInput.jump = true; ui.tJump.classList.add("pressed");
+  }, { passive: false });
+  ui.tJump.addEventListener("touchend", () => { touchInput.jump = false; ui.tJump.classList.remove("pressed"); });
+  ui.tJump.addEventListener("touchcancel", () => { touchInput.jump = false; ui.tJump.classList.remove("pressed"); });
+
+  ui.tPush.addEventListener("touchstart", (e) => {
+    e.preventDefault(); touchInput.push = true; ui.tPush.classList.add("pressed");
+  }, { passive: false });
+  ui.tPush.addEventListener("touchend", () => { touchInput.push = false; ui.tPush.classList.remove("pressed"); });
+  ui.tPush.addEventListener("touchcancel", () => { touchInput.push = false; ui.tPush.classList.remove("pressed"); });
 
   // ---- Input & Button Bindings ----
   viewport.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -831,6 +903,7 @@
   document.getElementById("btn-board-menu").onclick = () => {
     if (isMultiplayer) ChamberNet.send({ t: "leave" });
     state = "menu";
+    ui.touchHud.classList.add("hidden");
     ui.board.classList.add("hidden"); ui.rPanel.classList.add("hidden"); ui.menu.classList.remove("hidden");
   };
   document.getElementById("btn-spec-prev").onclick = () => {

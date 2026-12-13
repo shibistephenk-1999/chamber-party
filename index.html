@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>CHAMBER PARTY — 3D Industrial Multiplayer</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -45,6 +45,17 @@
         <span class="spec-name" id="spec-name">—</span>
         <button class="btn-sm" id="btn-spec-prev" type="button">◀ Prev</button>
         <button class="btn-sm" id="btn-spec-next" type="button">Next ▶</button>
+      </div>
+
+      <!-- Mobile Touch Controls (Auto-shown on phones/tablets) -->
+      <div class="touch-hud hidden" id="touch-hud">
+        <div class="joy-base" id="joy-base">
+          <div class="joy-knob" id="joy-knob"></div>
+        </div>
+        <div class="touch-right">
+          <button class="t-btn t-push" id="t-push" type="button">💥<small>PUSH</small></button>
+          <button class="t-btn t-jump" id="t-jump" type="button">⬆<small>JUMP</small></button>
+        </div>
       </div>
 
       <!-- Main Menu -->
