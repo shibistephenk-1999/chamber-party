@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>CHAMBER PARTY — 3D Industrial Multiplayer</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -19,6 +19,7 @@
       <div class="hud-right">
         <span class="pill" id="hud-push">💥 [SPACE] PUSH</span>
         <span class="pill warn hidden" id="hud-fuse">💣 11.0s</span>
+        <button class="btn-sm" id="btn-touch-toggle" type="button" title="Toggle On-Screen Touch Controls">📱 Pad</button>
         <button class="btn-sm" id="btn-mute" type="button">🔊 M</button>
       </div>
     </header>
@@ -47,10 +48,12 @@
         <button class="btn-sm" id="btn-spec-next" type="button">Next ▶</button>
       </div>
 
-      <!-- Mobile Touch Controls (Auto-shown on phones/tablets) -->
+      <!-- Mobile Touch Controls (Floating Left-Half Analog Stick + Right Jump/Push) -->
       <div class="touch-hud hidden" id="touch-hud">
-        <div class="joy-base" id="joy-base">
-          <div class="joy-knob" id="joy-knob"></div>
+        <div class="joy-zone" id="joy-zone">
+          <div class="joy-base" id="joy-base">
+            <div class="joy-knob" id="joy-knob"></div>
+          </div>
         </div>
         <div class="touch-right">
           <button class="t-btn t-push" id="t-push" type="button">💥<small>PUSH</small></button>
