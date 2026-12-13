@@ -221,23 +221,17 @@ const World3D = (() => {
     overheadBeam.position.set(0, 14.5, -10);
     scene.add(overheadBeam);
 
-    // Glowing overhead fluorescent light fixtures + volumetric light cone!
+    // Glowing overhead fluorescent light fixtures (clean, no sharp oval cone artifacts!)
     [-8, 0, 8].forEach((lx) => {
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.45, 0.8), steelMat);
+      housing.position.set(lx, 14.0, -9.8);
+      scene.add(housing);
       const tube = new THREE.Mesh(
-        new THREE.BoxGeometry(4.2, 0.28, 0.5),
+        new THREE.BoxGeometry(4.2, 0.24, 0.45),
         new THREE.MeshBasicMaterial({ color: 0xfff3d1 })
       );
       tube.position.set(lx, 13.7, -9.8);
       scene.add(tube);
-
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(5.5, 16, 16, 1, true),
-        new THREE.MeshBasicMaterial({
-          color: 0xffd58a, transparent: true, opacity: 0.045, side: THREE.DoubleSide, depthWrite: false
-        })
-      );
-      cone.position.set(lx, 5.8, -9.8);
-      scene.add(cone);
     });
 
     // Huge industrial exhaust pipes along left & right walls
@@ -289,10 +283,10 @@ const World3D = (() => {
     beaconMesh.position.set(0, 13.6, -9.8);
     scene.add(beaconMesh);
 
-    // Molten glowing furnace pit floor below the arena
+    // Dark industrial abyss floor with subtle furnace glow grid below
     const pit = new THREE.Mesh(
-      new THREE.PlaneGeometry(56, 56),
-      new THREE.MeshBasicMaterial({ color: 0x5c140a })
+      new THREE.PlaneGeometry(58, 58),
+      new THREE.MeshStandardMaterial({ map: grateTex, color: 0x3b120e, emissive: 0x260805, roughness: 0.85, metalness: 0.3 })
     );
     pit.rotation.x = -Math.PI / 2;
     pit.position.y = -9.5;
@@ -401,8 +395,8 @@ const World3D = (() => {
 
   function createSubjectMesh(name, colorHex) {
     const root = new THREE.Group();
-    const suitMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.38, metalness: 0.25 });
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x272b33, roughness: 0.35, metalness: 0.78 });
+    const suitMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35, metalness: 0.18 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.38, metalness: 0.55 });
     const visorMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
     const glowMat = new THREE.MeshBasicMaterial({ color: colorHex });
 

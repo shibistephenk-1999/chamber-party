@@ -82,8 +82,8 @@ const Minigames = (() => {
         for (let gz = 0; gz < gridN; gz++) {
           const mat = new THREE.MeshStandardMaterial({
             map: grateTex, bumpMap: grateBump, bumpScale: 0.08,
-            color: 0xb8c0cc, roughness: 0.42, metalness: 0.72,
-            emissive: 0x000000, emissiveIntensity: 0.0
+            color: 0xdbe3ee, roughness: 0.45, metalness: 0.42,
+            emissive: 0x0c1118, emissiveIntensity: 0.25
           });
           const mesh = new THREE.Mesh(new THREE.BoxGeometry(tileSize, 0.55, tileSize), mat);
           const x = gx * step - offset, z = gz * step - offset;
@@ -359,19 +359,21 @@ const Minigames = (() => {
     if (mode === "crusher") {
       if (elapsed >= nextDropTime) {
         const solidTiles = tiles.filter((t) => t.state === "solid");
-        const count = Math.min(solidTiles.length - 2, Math.max(1, Math.floor(2 + elapsed / 8)));
+        // Keep dropping all the way down to 1 final tile (and drop even the last tile in sudden death after 26s so stalemates NEVER happen!)
+        const minRemain = elapsed > 26 ? 0 : 1;
+        const count = Math.min(solidTiles.length - minRemain, Math.max(1, Math.floor(2 + elapsed / 8)));
         for (let i = 0; i < count; i++) {
-          if (solidTiles.length <= 2) break;
+          if (solidTiles.length <= minRemain) break;
           const idx = Math.floor(rand() * solidTiles.length);
           const pick = solidTiles.splice(idx, 1)[0];
           pick.state = "warn";
-          pick.timer = 1.65;
+          pick.timer = 1.55;
           pick.mat.color.setHex(0xfbbf24);
           pick.mat.emissive.setHex(0xb45309);
-          pick.mat.emissiveIntensity = 0.65;
+          pick.mat.emissiveIntensity = 0.75;
         }
-        ChamberAudio.warn();
-        nextDropTime = elapsed + Math.max(1.15, 2.3 - elapsed * 0.04);
+        if (count > 0) ChamberAudio.warn();
+        nextDropTime = elapsed + Math.max(1.1, 2.2 - elapsed * 0.04);
       }
       for (const t of tiles) {
         if (t.state === "warn") {
