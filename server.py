@@ -103,6 +103,7 @@ class Client:
         self.closed = False
         self.failed_pw = 0
         self.pw_lock_until = 0.0
+        self.playing = False
         self.msg_window_ts = time.monotonic()
         self.msg_count = 0
 
@@ -250,6 +251,7 @@ class Room:
             "roulette": roulette_init,
             "players": self.roster(),
         })
+        await broadcast_global_stats()
 
         if self.broadcast_task and not self.broadcast_task.done():
             self.broadcast_task.cancel()
@@ -411,6 +413,13 @@ async def handle_ws_message(client: Client, msg: dict):
         await client.send({"t": "pong", "c": msg.get("c", 0)})
         return
 
+    if t == "activity":
+        np = bool(msg.get("playing", False))
+        if client.playing != np:
+            client.playing = np
+            await broadcast_global_stats()
+        return
+
     if t == "profile":
         raw_name = str(msg.get("name", "")).strip()
         clean = re.sub(r"[<>&\"'\r\n\t]", "", raw_name)[:16]
@@ -537,6 +546,28 @@ async def handle_ws_message(client: Client, msg: dict):
         return
 
 
+def get_live_stats():
+    playing = sum(1 for c in CLIENTS.values() if not c.closed and (c.playing or (c.room and c.room.phase == "playing")))
+    return {"t": "stats", "online": len(CLIENTS), "playing": playing, "rooms": len(ROOMS)}
+
+
+async def broadcast_global_stats():
+    frame = encode_ws_frame(json.dumps(get_live_stats(), separators=(",", ":")))
+    for c in list(CLIENTS.values()):
+        if c.closed:
+            continue
+        try:
+            c.writer.write(frame)
+        except Exception:
+            c.closed = True
+    for c in list(CLIENTS.values()):
+        if not c.closed:
+            try:
+                await c.writer.drain()
+            except Exception:
+                c.closed = True
+
+
 async def handle_http_or_ws(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
     try:
         raw_head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=10.0)
@@ -574,7 +605,9 @@ async def handle_http_or_ws(reader: asyncio.StreamReader, writer: asyncio.Stream
         cid = "s_" + "".join(random.choice(string.ascii_lowercase + string.digits) for _ in range(6))
         client = Client(cid, writer)
         CLIENTS[cid] = client
-        await client.send({"t": "welcome", "id": cid, "online": len(CLIENTS)})
+        st = get_live_stats()
+        await client.send({"t": "welcome", "id": cid, "online": st["online"], "playing": st["playing"], "rooms": st["rooms"]})
+        await broadcast_global_stats()
         try:
             while not client.closed:
                 opcode, payload = await read_ws_frame(reader)
@@ -597,6 +630,7 @@ async def handle_http_or_ws(reader: asyncio.StreamReader, writer: asyncio.Stream
             CLIENTS.pop(cid, None)
             if client.room:
                 await client.room.remove_client(cid)
+            await broadcast_global_stats()
             try:
                 writer.close()
             except Exception:
@@ -604,7 +638,8 @@ async def handle_http_or_ws(reader: asyncio.StreamReader, writer: asyncio.Stream
         return
 
     if path == "/health":
-        body = json.dumps({"ok": True, "online": len(CLIENTS), "rooms": len(ROOMS)}).encode("utf-8")
+        st = get_live_stats()
+        body = json.dumps({"ok": True, "online": st["online"], "playing": st["playing"], "rooms": st["rooms"]}).encode("utf-8")
         writer.write((
             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
             f"Content-Length: {len(body)}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"

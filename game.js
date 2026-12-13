@@ -9,6 +9,8 @@
     round: document.getElementById("hud-round"),
     alive: document.getElementById("hud-alive"),
     net: document.getElementById("hud-net"),
+    hudUsers: document.getElementById("hud-users"),
+    menuUsers: document.getElementById("menu-users"),
     hint: document.getElementById("hud-hint"),
     pushPill: document.getElementById("hud-push"),
     fuse: document.getElementById("hud-fuse"),
@@ -222,6 +224,7 @@
   function startRound({ multiplayer, mode, roundNum, totalRounds, seed, roster, holderId, roulette }) {
     isMultiplayer = multiplayer;
     state = "playing";
+    ChamberNet.send({ t: "activity", playing: true });
     elapsed = 0;
     specTarget = null;
     netRoulette = roulette || null;
@@ -291,6 +294,7 @@
   function finishSoloRound() {
     if (state !== "playing" || isMultiplayer) return;
     state = "board";
+    ChamberNet.send({ t: "activity", playing: false });
     ui.rPanel.classList.add("hidden");
     ui.specBar.classList.add("hidden");
     ui.touchHud.classList.add("hidden");
@@ -621,8 +625,21 @@
     ui.btnCreate.disabled = !ok; ui.btnQuick.disabled = !ok; ui.btnJoin.disabled = !ok;
   });
 
-  ChamberNet.on("welcome", () => {
+  function updateLiveUsers(msg) {
+    const on = Math.max(1, Number(msg.online) || 1);
+    const pl = Math.max(0, Number(msg.playing) || 0);
+    const rm = Math.max(0, Number(msg.rooms) || 0);
+    const txt = pl > 0 ? `🟢 ${on} Online · ${pl} Playing` : `🟢 ${on} Online`;
+    const tip = `${on} connected browser(s) · ${pl} actively playing · ${rm} active room(s)`;
+    if (ui.hudUsers) { ui.hudUsers.textContent = txt; ui.hudUsers.title = tip; }
+    if (ui.menuUsers) { ui.menuUsers.textContent = txt; ui.menuUsers.title = tip; }
+  }
+  ChamberNet.on("stats", updateLiveUsers);
+
+  ChamberNet.on("welcome", (msg) => {
+    updateLiveUsers(msg);
     syncProfile();
+    ChamberNet.send({ t: "activity", playing: state === "playing" });
     if (pendingRoom) {
       const c = pendingRoom.toUpperCase();
       pendingRoom = null;
@@ -992,6 +1009,7 @@
   };
   document.getElementById("btn-board-menu").onclick = () => {
     if (isMultiplayer) ChamberNet.send({ t: "leave" });
+    ChamberNet.send({ t: "activity", playing: false });
     state = "menu";
     ui.touchHud.classList.add("hidden");
     ui.board.classList.add("hidden"); ui.rPanel.classList.add("hidden"); ui.menu.classList.remove("hidden");

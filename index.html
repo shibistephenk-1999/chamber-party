@@ -14,6 +14,7 @@
         <span class="pill" id="hud-round">TEST CHAMBER</span>
         <span class="pill" id="hud-alive">Alive: —</span>
         <span class="pill net offline" id="hud-net">Offline</span>
+        <span class="pill live-users" id="hud-users" title="Live players currently on the site">🟢 1 Online</span>
       </div>
       <div class="hud-center" id="hud-hint">WASD / Arrows Move · Space / Click Push · Shift Jump</div>
       <div class="hud-right">
@@ -74,7 +75,10 @@
           </div>
 
           <div class="mp-box">
-            <div class="mp-status" id="menu-net">Connecting to chamber server...</div>
+            <div class="mp-top-row">
+              <div class="mp-status" id="menu-net">Connecting to chamber server...</div>
+              <span class="pill live-users" id="menu-users">🟢 1 Online</span>
+            </div>
             <div class="btn-row">
               <button class="btn-primary" id="btn-create" type="button">Create Private Chamber<small>Password-protected · Invite URL</small></button>
               <button class="btn-accent" id="btn-quick" type="button">Quick Public Match<small>Join open chamber</small></button>
