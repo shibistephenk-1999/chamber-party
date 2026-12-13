@@ -405,11 +405,12 @@
     shooter.shoveAnim = 0.32;
     ChamberAudio.shove();
 
+    const reach = Minigames.getMode() === "hotcore" ? 3.25 : 2.75;
     for (const o of subjects) {
       if (o === shooter || !o.alive) continue;
       const dx = o.x - shooter.x, dz = o.z - shooter.z;
       const d = Math.hypot(dx, dz);
-      if (d < 2.65 && d > 0.01) {
+      if (d < reach && d > 0.01) {
         const nx = dx / d, nz = dz / d;
         // Short realistic stumble + fast 0.48s fall-and-get-up animation!
         const power = 4.2;
@@ -446,7 +447,11 @@
       s.vx *= drag;
       s.vz *= drag;
     } else {
-      const maxSpd = inp.sprint ? 9.2 : 6.8;
+      let maxSpd = inp.sprint ? 8.6 : 6.8;
+      if (Minigames.getMode() === "hotcore") {
+        // Hot Core holder gets adrenaline speed so they can actually catch up & push/pass the bomb!
+        maxSpd = s.id === Minigames.getHolderId() ? 10.2 : 8.2;
+      }
       const accel = 26;
       if (Math.abs(inp.mx) > 0.01 || Math.abs(inp.mz) > 0.01) {
         s.vx += (inp.mx * maxSpd - s.vx) * Math.min(1, accel * dt);
