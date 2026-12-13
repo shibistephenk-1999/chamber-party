@@ -12,15 +12,15 @@ function mulberry32(seed) {
 const MINIGAME_INFO = {
   crusher: {
     name: "CRUSHER GRID",
-    hint: "Steel tiles flash amber, then DROP! Jump (Space) & Shove (Click / E) rivals off safe tiles!"
+    hint: "Tiles flash amber, then DROP! Space / Click = PUSH rivals off · Shift = Jump gaps!"
   },
   laser: {
     name: "LASER SWEEP",
-    hint: "Spinning high-voltage lasers speed up every 5s! Jump (Space) over beams & shove friends!"
+    hint: "Lasers speed up every 5s! Shift / Right-Click = Jump over beams · Space / Click = PUSH rivals!"
   },
   hotcore: {
     name: "HOT CORE",
-    hint: "Don't hold the ticking Reactor Core when it hits 0! Sprint (Shift) & touch/shove a rival to pass it!"
+    hint: "Pass the ticking Reactor Core before 0! Space / Click = PUSH & tag a rival · Shift = Jump!"
   },
   roulette: {
     name: "HAZARD ROULETTE",

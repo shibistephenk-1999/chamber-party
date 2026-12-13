@@ -68,7 +68,7 @@ const ChamberNet = (() => {
         Math.round(p.z * 100) / 100,
         Math.round(p.yaw * 100) / 100,
         p.alive ? 1 : 0,
-        p.shoveAnim > 0 ? 1 : 0
+        p.knockdownTimer > 0 ? 2 : (p.shoveAnim > 0 ? 1 : 0)
       ]
     });
   }

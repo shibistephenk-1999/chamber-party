@@ -10,6 +10,7 @@
     alive: document.getElementById("hud-alive"),
     net: document.getElementById("hud-net"),
     hint: document.getElementById("hud-hint"),
+    pushPill: document.getElementById("hud-push"),
     fuse: document.getElementById("hud-fuse"),
     toast: document.getElementById("toast"),
     menu: document.getElementById("overlay-menu"),
@@ -99,13 +100,15 @@
       this.walkPhase = 0;
       this.shoveCd = 0;
       this.shoveAnim = 0;
+      this.knockdownTimer = 0;
       this.netT = { x, y, z, yaw: 0 };
     }
     applyNet(arr) {
       this.netT.x = arr[0]; this.netT.y = arr[1]; this.netT.z = arr[2];
       this.netT.yaw = arr[3];
       this.alive = Boolean(arr[4]);
-      if (arr[5]) this.shoveAnim = 0.2;
+      if (arr[5] === 1) this.shoveAnim = 0.2;
+      if (arr[5] === 2) this.knockdownTimer = Math.max(this.knockdownTimer, 0.25);
     }
     syncMesh(dt) {
       if (!this.mesh) return;
@@ -117,13 +120,24 @@
         return;
       }
       this.mesh.visible = true;
+      const ud = this.mesh.userData;
+      if (this.knockdownTimer > 0) {
+        if (this.isRemote) this.knockdownTimer = Math.max(0, this.knockdownTimer - dt);
+        // Flat face-down ragdoll flop on the chamber floor!
+        this.mesh.position.set(this.x, this.y + 0.35, this.z);
+        this.mesh.rotation.set(Math.PI * 0.48, this.yaw, 0);
+        ud.legL.rotation.x = 0.35;
+        ud.legR.rotation.x = -0.35;
+        ud.armL.rotation.x = -2.2;
+        ud.armR.rotation.x = -2.0;
+        return;
+      }
       this.mesh.position.set(this.x, this.y, this.z);
       this.mesh.rotation.set(0, this.yaw, 0);
 
       const spd = Math.hypot(this.vx, this.vz);
       if (spd > 0.4) this.walkPhase += dt * spd * 1.9;
       const swing = Math.sin(this.walkPhase) * Math.min(0.65, spd * 0.12);
-      const ud = this.mesh.userData;
       ud.legL.rotation.x = swing;
       ud.legR.rotation.x = -swing;
       if (this.shoveAnim > 0) {
@@ -362,25 +376,29 @@
 
   function performShove(shooter) {
     if (!shooter.alive || shooter.shoveCd > 0 || Minigames.getMode() === "roulette") return;
-    shooter.shoveCd = 0.75;
-    shooter.shoveAnim = 0.22;
+    shooter.shoveCd = 0.65;
+    shooter.shoveAnim = 0.25;
     ChamberAudio.shove();
 
     for (const o of subjects) {
       if (o === shooter || !o.alive) continue;
       const dx = o.x - shooter.x, dz = o.z - shooter.z;
       const d = Math.hypot(dx, dz);
-      if (d < 2.25 && d > 0.01) {
+      if (d < 2.65 && d > 0.01) {
         const nx = dx / d, nz = dz / d;
-        const power = 13.5;
+        // Short stumble nudge + fall flat on the floor (no huge launch across the map!)
+        const power = 3.6;
         if (o.isRemote && isMultiplayer) {
+          o.knockdownTimer = 1.15;
           ChamberNet.send({ t: "shove", targetId: o.id, dx: nx * power, dz: nz * power });
         } else {
-          o.vx += nx * power;
-          o.vz += nz * power;
-          o.vy = Math.max(o.vy, 3.2);
+          o.vx = nx * power;
+          o.vz = nz * power;
+          o.vy = Math.max(o.vy, 1.4);
+          o.knockdownTimer = 1.15;
         }
-        World3D.addShake(0.25);
+        World3D.addShake(0.28);
+        if (shooter.isPlayer) showToast(`💥 KNOCKED DOWN ${o.name}!`, 1000);
         if (Minigames.getMode() === "hotcore" && shooter.id === Minigames.getHolderId()) {
           Minigames.setHolder(o.id);
           ChamberAudio.tag();
@@ -396,24 +414,31 @@
     if (s.shoveCd > 0) s.shoveCd -= dt;
     if (Minigames.getMode() === "roulette") return;
 
-    const maxSpd = inp.sprint ? 9.2 : 6.8;
-    const accel = 26;
-    if (Math.abs(inp.mx) > 0.01 || Math.abs(inp.mz) > 0.01) {
-      s.vx += (inp.mx * maxSpd - s.vx) * Math.min(1, accel * dt);
-      s.vz += (inp.mz * maxSpd - s.vz) * Math.min(1, accel * dt);
-      s.yaw = Math.atan2(inp.mx, inp.mz);
-    } else {
-      const drag = Math.exp(-8.5 * dt);
+    if (s.knockdownTimer > 0) {
+      s.knockdownTimer = Math.max(0, s.knockdownTimer - dt);
+      const drag = Math.exp(-7.5 * dt);
       s.vx *= drag;
       s.vz *= drag;
-    }
+    } else {
+      const maxSpd = inp.sprint ? 9.2 : 6.8;
+      const accel = 26;
+      if (Math.abs(inp.mx) > 0.01 || Math.abs(inp.mz) > 0.01) {
+        s.vx += (inp.mx * maxSpd - s.vx) * Math.min(1, accel * dt);
+        s.vz += (inp.mz * maxSpd - s.vz) * Math.min(1, accel * dt);
+        s.yaw = Math.atan2(inp.mx, inp.mz);
+      } else {
+        const drag = Math.exp(-8.5 * dt);
+        s.vx *= drag;
+        s.vz *= drag;
+      }
 
-    const onFloor = Minigames.isOnSolidFloor(s.x, s.z);
-    if (inp.jump && onFloor && s.y <= 0.05) {
-      s.vy = 9.4;
-      if (s.isPlayer) ChamberAudio.jump();
+      const onFloor = Minigames.isOnSolidFloor(s.x, s.z);
+      if (inp.jump && onFloor && s.y <= 0.05) {
+        s.vy = 9.4;
+        if (s.isPlayer) ChamberAudio.jump();
+      }
+      if (inp.shove) performShove(s);
     }
-    if (inp.shove) performShove(s);
 
     s.vy -= 24 * dt;
     s.x += s.vx * dt;
@@ -453,11 +478,15 @@
         const mx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
         const mz = (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
         const len = Math.hypot(mx, mz) || 1;
+        const hasNearbyRival = subjects.some((o) => o !== s && o.alive && Math.hypot(o.x - s.x, o.z - s.z) < 2.65);
+        const wantPush = keys.has("Space") || keys.has("KeyE");
+        const wantJump = keys.has("ShiftLeft") || keys.has("ShiftRight") || keys.has("KeyQ")
+          || (Minigames.getMode() === "laser" && keys.has("Space") && !hasNearbyRival);
         updateSubjectPhysics(s, dt, {
           mx: mx / len, mz: mz / len,
-          jump: keys.has("Space"),
-          shove: keys.has("KeyE"),
-          sprint: keys.has("ShiftLeft") || keys.has("ShiftRight")
+          jump: wantJump,
+          shove: wantPush,
+          sprint: Minigames.getMode() === "hotcore"
         });
       } else {
         updateSubjectPhysics(s, dt, Minigames.aiSteer(s, subjects, dt));
@@ -482,6 +511,9 @@
 
     const aliveList = subjects.filter((s) => s.alive);
     ui.alive.textContent = `Alive: ${aliveList.length}/${subjects.length}`;
+    if (player && ui.pushPill) {
+      ui.pushPill.textContent = player.shoveCd > 0 ? `💥 PUSH (${player.shoveCd.toFixed(1)}s)` : "💥 [SPACE] PUSH";
+    }
     if (Minigames.getMode() === "hotcore") {
       ui.fuse.textContent = `💣 ${Math.max(0, Minigames.getFuse()).toFixed(1)}s`;
     }
@@ -602,11 +634,15 @@
   });
 
   ChamberNet.on("shove", ({ targetId, dx, dz }) => {
+    const tgt = subjects.find((s) => s.id === targetId);
+    if (tgt && tgt.alive) {
+      tgt.knockdownTimer = 1.15;
+    }
     if (player && player.id === targetId && player.alive) {
-      player.vx += dx; player.vz += dz; player.vy = Math.max(player.vy, 3.2);
+      player.vx = dx; player.vz = dz; player.vy = Math.max(player.vy, 1.4);
       ChamberAudio.shove();
       World3D.addShake(0.45);
-      showToast("💥 SHOVED!", 1200);
+      showToast("💥 KNOCKED DOWN!", 1200);
     }
   });
 
@@ -682,9 +718,13 @@
   });
 
   // ---- Input & Button Bindings ----
+  viewport.addEventListener("contextmenu", (e) => e.preventDefault());
   viewport.addEventListener("mousedown", (e) => {
-    if (e.button === 0 && state === "playing" && player && player.alive && Minigames.getMode() !== "roulette") {
-      performShove(player);
+    if (state !== "playing" || !player || !player.alive || Minigames.getMode() === "roulette") return;
+    if (e.button === 0) performShove(player);
+    if (e.button === 2 && Minigames.isOnSolidFloor(player.x, player.z) && player.y <= 0.05) {
+      player.vy = 9.4;
+      ChamberAudio.jump();
     }
   });
   window.addEventListener("keydown", (e) => {
