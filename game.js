@@ -238,6 +238,7 @@
     ui.round.textContent = `R${roundNum}/${totalRounds} · ${info.name}`;
     ui.hint.textContent = info.hint;
     ui.fuse.classList.toggle("hidden", mode !== "hotcore");
+    ui.pushPill.classList.toggle("hidden", mode === "hotcore" || mode === "roulette");
     ui.menu.classList.add("hidden");
     ui.lobby.classList.add("hidden");
     ui.board.classList.add("hidden");
@@ -414,7 +415,8 @@
   }
 
   function performShove(shooter) {
-    if (!shooter.alive || shooter.shoveCd > 0 || Minigames.getMode() === "roulette") return;
+    const m = Minigames.getMode();
+    if (!shooter.alive || shooter.shoveCd > 0 || m === "roulette" || m === "hotcore") return;
     shooter.shoveCd = 0.55;
     shooter.shoveAnim = 0.32;
     ChamberAudio.shove();
@@ -765,8 +767,9 @@
   // ---- Input & Button Bindings ----
   viewport.addEventListener("contextmenu", (e) => e.preventDefault());
   viewport.addEventListener("mousedown", (e) => {
-    if (state !== "playing" || !player || !player.alive || Minigames.getMode() === "roulette") return;
-    if (e.button === 0) performShove(player);
+    const m = Minigames.getMode();
+    if (state !== "playing" || !player || !player.alive || m === "roulette") return;
+    if (e.button === 0 && m !== "hotcore") performShove(player);
     if (e.button === 2 && Minigames.isOnSolidFloor(player.x, player.z) && player.y <= 0.05) {
       player.vy = 9.4;
       ChamberAudio.jump();

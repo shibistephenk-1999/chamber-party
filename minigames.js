@@ -20,7 +20,7 @@ const MINIGAME_INFO = {
   },
   hotcore: {
     name: "HOT CORE",
-    hint: "Pass the ticking Reactor Core before 0! Space / Click = PUSH & tag a rival · Shift = Jump!"
+    hint: "Pass the ticking Reactor Core before 0! Touch a rival to tag them · Shift = Jump (Pushing Disabled)!"
   },
   roulette: {
     name: "HAZARD ROULETTE",
@@ -333,7 +333,6 @@ const Minigames = (() => {
         if (isHolder) {
           mx = target.x - bot.x; mz = target.z - bot.z;
           sprint = true;
-          if (bestD < 2.0) shove = true;
         } else {
           // Run away from holder!
           const holder = subjects.find((s) => s.id === holderId);
@@ -468,10 +467,11 @@ const Minigames = (() => {
       if (holder && tagCooldown <= 0 && !holder.isRemote) {
         for (const o of subjects) {
           if (o === holder || !o.alive) continue;
-          if (Math.hypot(o.x - holder.x, o.z - holder.z) < 1.55) {
+          if (Math.hypot(o.x - holder.x, o.z - holder.z) < 1.85) {
             holderId = o.id;
             tagCooldown = 0.7;
             ChamberAudio.tag();
+            World3D.burstSparks(o.x, o.y + 1.2, o.z, 0xff5a1f, 12);
             callbacks.onTag(o);
             break;
           }
