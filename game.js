@@ -397,6 +397,7 @@
           o.vy = Math.max(o.vy, 1.4);
           o.knockdownTimer = 1.15;
         }
+        World3D.burstSparks(o.x, o.y + 1.1, o.z, 0xfbbf24, 12);
         World3D.addShake(0.28);
         if (shooter.isPlayer) showToast(`💥 KNOCKED DOWN ${o.name}!`, 1000);
         if (Minigames.getMode() === "hotcore" && shooter.id === Minigames.getHolderId()) {

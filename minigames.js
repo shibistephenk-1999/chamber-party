@@ -70,7 +70,7 @@ const Minigames = (() => {
 
     World3D.clearArena();
     const arena = World3D.getArena();
-    const { hazardTex, grateTex } = World3D.getTextures();
+    const { hazardTex, grateTex, grateBump } = World3D.getTextures();
 
     if (mode === "crusher") {
       nextDropTime = 2.0;
@@ -81,11 +81,13 @@ const Minigames = (() => {
       for (let gx = 0; gx < gridN; gx++) {
         for (let gz = 0; gz < gridN; gz++) {
           const mat = new THREE.MeshStandardMaterial({
-            map: grateTex, color: 0x9ca3af, roughness: 0.7, metalness: 0.5
+            map: grateTex, bumpMap: grateBump, bumpScale: 0.08,
+            color: 0xb8c0cc, roughness: 0.42, metalness: 0.72,
+            emissive: 0x000000, emissiveIntensity: 0.0
           });
-          const mesh = new THREE.Mesh(new THREE.BoxGeometry(tileSize, 0.5, tileSize), mat);
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(tileSize, 0.55, tileSize), mat);
           const x = gx * step - offset, z = gz * step - offset;
-          mesh.position.set(x, -0.25, z);
+          mesh.position.set(x, -0.28, z);
           mesh.receiveShadow = true;
           arena.add(mesh);
           tiles.push({ mesh, mat, x, z, half: tileSize * 0.5, state: "solid", timer: 0 });
@@ -364,7 +366,9 @@ const Minigames = (() => {
           const pick = solidTiles.splice(idx, 1)[0];
           pick.state = "warn";
           pick.timer = 1.65;
-          pick.mat.color.setHex(0xf59e0b);
+          pick.mat.color.setHex(0xfbbf24);
+          pick.mat.emissive.setHex(0xb45309);
+          pick.mat.emissiveIntensity = 0.65;
         }
         ChamberAudio.warn();
         nextDropTime = elapsed + Math.max(1.15, 2.3 - elapsed * 0.04);
@@ -373,9 +377,14 @@ const Minigames = (() => {
         if (t.state === "warn") {
           t.timer -= dt;
           t.mesh.position.x = t.x + (Math.random() - 0.5) * 0.08;
-          if (t.timer < 0.5) t.mat.color.setHex(0xef4444);
+          if (t.timer < 0.55) {
+            t.mat.color.setHex(0xff3b30);
+            t.mat.emissive.setHex(0xdc2626);
+            t.mat.emissiveIntensity = 1.1;
+          }
           if (t.timer <= 0) {
             t.state = "falling";
+            World3D.burstSparks(t.x, 0.1, t.z, 0xff9f43, 8);
             ChamberAudio.drop();
           }
         } else if (t.state === "falling") {
@@ -403,6 +412,7 @@ const Minigames = (() => {
         const rz = s.x * sin + s.z * cos;
         if (Math.abs(rx) < 0.45 || Math.abs(rz) < 0.45) {
           ChamberAudio.zap();
+          World3D.burstSparks(s.x, s.y + 1.0, s.z, 0xff2244, 18);
           World3D.addShake(0.6);
           callbacks.onElim(s, "Zapped by Laser!");
         }
@@ -446,6 +456,7 @@ const Minigames = (() => {
       if (coreFuse <= 0) {
         if (holder) {
           ChamberAudio.boom();
+          World3D.burstSparks(holder.x, holder.y + 1.2, holder.z, 0xff5a1f, 26);
           World3D.addShake(0.95);
           callbacks.onElim(holder, "Reactor Core Detonated!");
         }
