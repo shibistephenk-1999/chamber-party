@@ -53,14 +53,31 @@ html, body {
 }
 
 .roulette-panel {
-  position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-  width: min(560px, 94%);
-  background: rgba(15, 16, 20, 0.94);
-  border: 2px solid #ef4444; border-radius: 10px;
-  padding: 14px 16px; text-align: center; z-index: 4;
-  box-shadow: 0 14px 40px rgba(0,0,0,0.75);
+  position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+  width: min(640px, 95%);
+  background: rgba(13, 15, 20, 0.95);
+  border: 2px solid #ef4444; border-radius: 12px;
+  padding: 13px 16px; text-align: center; z-index: 4;
+  box-shadow: 0 16px 44px rgba(0,0,0,0.8);
 }
-.r-info { font-size: 0.78rem; color: #f59e0b; font-weight: 800; letter-spacing: 0.1em; margin-bottom: 4px; }
+.r-rules {
+  font-size: 0.74rem; color: #d4d4d8; margin-bottom: 8px; line-height: 1.4;
+  background: rgba(255,255,255,0.05); padding: 6px 10px; border-radius: 7px;
+}
+.c-red { color: #ff5c6c; }
+.c-muted { color: #a1a1aa; }
+.r-chambers {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  margin-bottom: 6px;
+}
+.r-slot {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.76rem; font-weight: 900;
+}
+.r-slot.live { background: rgba(239,68,68,0.28); border: 2px solid #ef4444; color: #fca5a5; }
+.r-slot.blank { background: rgba(161,161,170,0.16); border: 2px solid #71717a; color: #d4d4d8; }
+.r-info { font-size: 0.76rem; color: #f59e0b; font-weight: 800; letter-spacing: 0.08em; margin-bottom: 4px; }
 .r-turn { font-size: 1rem; font-weight: 900; color: #ffffff; margin-bottom: 10px; }
 .r-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 

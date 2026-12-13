@@ -17,6 +17,7 @@
     lobby: document.getElementById("overlay-lobby"),
     board: document.getElementById("overlay-board"),
     rPanel: document.getElementById("roulette-panel"),
+    rChambers: document.getElementById("r-chambers"),
     rInfo: document.getElementById("r-info"),
     rTurn: document.getElementById("r-turn"),
     rActions: document.getElementById("r-actions"),
@@ -316,12 +317,25 @@
 
     const turnSubj = subjects.find((s) => s.id === turnId);
     if (turnSubj) Minigames.pointRigAt(turnSubj);
-    ui.rInfo.textContent = `CHAMBER LOAD: ${liveLeft} LIVE ⚡ · ${blankLeft} BLANK`;
+    ui.rInfo.textContent = `REMAINING IN RIG: ${liveLeft} LIVE ⚡ · ${blankLeft} BLANK ⚪ (Shuffled!)`;
+
+    // Render visual cylinder chamber icons so remaining odds are instantly obvious!
+    ui.rChambers.textContent = "";
+    for (let i = 0; i < liveLeft; i++) {
+      const s = document.createElement("span");
+      s.className = "r-slot live"; s.textContent = "⚡";
+      ui.rChambers.appendChild(s);
+    }
+    for (let i = 0; i < blankLeft; i++) {
+      const s = document.createElement("span");
+      s.className = "r-slot blank"; s.textContent = "⚪";
+      ui.rChambers.appendChild(s);
+    }
 
     const isMyTurn = player && player.alive && turnId === player.id;
     ui.rTurn.textContent = isMyTurn
-      ? "YOUR TURN — PULL THE TRIGGER!"
-      : `WAITING FOR ${turnSubj ? turnSubj.name : "..."}`;
+      ? "🎯 YOUR TURN — SHOOT YOURSELF (SAFE = EXTRA TURN) OR ZAP A RIVAL!"
+      : `⏳ ${turnSubj ? turnSubj.name : "..."} IS DECIDING WHO TO ZAP...`;
 
     ui.rActions.textContent = "";
     if (!isMyTurn) return;
@@ -412,15 +426,15 @@
       const d = Math.hypot(dx, dz);
       if (d < reach && d > 0.01) {
         const nx = dx / d, nz = dz / d;
-        // Short realistic stumble + fast 0.48s fall-and-get-up animation!
-        const power = 4.2;
+        // Tuned push impulse: slides rival ~1 full tile over (2.4 units) with fast 0.48s tumble & get-up!
+        const power = 11.8;
         if (o.isRemote && isMultiplayer) {
           o.knockdownTimer = 0.48;
           ChamberNet.send({ t: "shove", targetId: o.id, dx: nx * power, dz: nz * power });
         } else {
           o.vx = nx * power;
           o.vz = nz * power;
-          o.vy = Math.max(o.vy, 1.6);
+          o.vy = Math.max(o.vy, 2.4);
           o.knockdownTimer = 0.48;
         }
         World3D.burstSparks(o.x, o.y + 1.1, o.z, 0xfbbf24, 12);
@@ -443,7 +457,7 @@
 
     if (s.knockdownTimer > 0) {
       s.knockdownTimer = Math.max(0, s.knockdownTimer - dt);
-      const drag = Math.exp(-7.5 * dt);
+      const drag = Math.exp(-4.6 * dt);
       s.vx *= drag;
       s.vz *= drag;
     } else {
@@ -670,7 +684,7 @@
       tgt.knockdownTimer = 0.48;
     }
     if (player && player.id === targetId && player.alive) {
-      player.vx = dx; player.vz = dz; player.vy = Math.max(player.vy, 1.6);
+      player.vx = dx; player.vz = dz; player.vy = Math.max(player.vy, 2.4);
       ChamberAudio.shove();
       World3D.addShake(0.45);
       showToast("💥 PUSHED!", 1000);
