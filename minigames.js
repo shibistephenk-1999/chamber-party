@@ -117,7 +117,7 @@ const Minigames = (() => {
       rim.position.y = 0.05;
       arena.add(rim);
 
-      // Rotating central laser turret
+      // Rotating central laser turret (2.5s charging grace period so nobody gets insta-zapped!)
       laserGroup = new THREE.Group();
       const hub = new THREE.Mesh(
         new THREE.CylinderGeometry(0.9, 1.1, 2.2, 12),
@@ -126,21 +126,24 @@ const Minigames = (() => {
       hub.position.y = 1.1;
       laserGroup.add(hub);
 
-      const beamMat = new THREE.MeshBasicMaterial({ color: 0xff2244 });
-      const beam1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 17.2, 8), beamMat);
+      const beamMat1 = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.4 });
+      const beam1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 17.2, 8), beamMat1);
       beam1.rotation.z = Math.PI / 2;
       beam1.position.y = 0.78;
       laserGroup.add(beam1);
 
-      const beam2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 17.2, 8), new THREE.MeshBasicMaterial({ color: 0xff8800 }));
+      const beamMat2 = new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.4 });
+      const beam2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 17.2, 8), beamMat2);
       beam2.rotation.x = Math.PI / 2;
       beam2.position.y = 0.78;
       laserGroup.add(beam2);
+      laserGroup.userData = { beamMat1, beamMat2, armed: false };
 
       arena.add(laserGroup);
 
+      // Spawn safely between the cross beams (at 45° diagonal offsets!)
       subjects.forEach((s, i) => {
-        const a = (i / Math.max(1, subjects.length)) * Math.PI * 2 + 0.5;
+        const a = (i / Math.max(1, subjects.length)) * Math.PI * 2 + Math.PI * 0.25;
         s.resetAt(Math.cos(a) * 5.2, 0, Math.sin(a) * 5.2);
       });
     } else if (mode === "hotcore") {
@@ -398,21 +401,42 @@ const Minigames = (() => {
         }
       }
     } else if (mode === "laser") {
-      laserSpeed = Math.min(3.4, 1.25 + elapsed * 0.065);
+      // 2.5-second warm-up grace period (beams blink amber harmlessly before igniting!)
+      const grace = 2.5;
+      const armed = elapsed >= grace;
+      if (laserGroup && laserGroup.userData) {
+        const ud = laserGroup.userData;
+        if (!armed) {
+          const blink = 0.25 + Math.abs(Math.sin(elapsed * 8)) * 0.45;
+          ud.beamMat1.opacity = blink;
+          ud.beamMat2.opacity = blink;
+        } else if (!ud.armed) {
+          ud.armed = true;
+          ud.beamMat1.color.setHex(0xff1e3c);
+          ud.beamMat2.color.setHex(0xff7b00);
+          ud.beamMat1.opacity = 1.0;
+          ud.beamMat2.opacity = 1.0;
+          ChamberAudio.warn();
+        }
+      }
+
+      if (!armed) return;
+      const activeTime = elapsed - grace;
+      laserSpeed = Math.min(2.8, 0.72 + activeTime * 0.055);
       laserAngle += laserSpeed * dt;
       if (laserGroup) laserGroup.rotation.y = laserAngle;
 
       // Check laser hits on active local/AI subjects
       for (const s of subjects) {
         if (!s.alive || s.isRemote) continue;
-        if (s.y > 1.05) continue; // safely jumped over!
+        if (s.y > 0.95) continue; // safely jumped over!
         const r = Math.hypot(s.x, s.z);
         if (r < 1.1 || r > 8.6) continue;
         // Distance to rotating cross beams
         const cos = Math.cos(laserAngle), sin = Math.sin(laserAngle);
         const rx = s.x * cos - s.z * sin;
         const rz = s.x * sin + s.z * cos;
-        if (Math.abs(rx) < 0.45 || Math.abs(rz) < 0.45) {
+        if (Math.abs(rx) < 0.42 || Math.abs(rz) < 0.42) {
           ChamberAudio.zap();
           World3D.burstSparks(s.x, s.y + 1.0, s.z, 0xff2244, 18);
           World3D.addShake(0.6);

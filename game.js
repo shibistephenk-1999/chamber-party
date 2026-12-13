@@ -107,7 +107,7 @@
       this.netT.x = arr[0]; this.netT.y = arr[1]; this.netT.z = arr[2];
       this.netT.yaw = arr[3];
       this.alive = Boolean(arr[4]);
-      if (arr[5] === 1) this.shoveAnim = 0.2;
+      if (arr[5] === 1) this.shoveAnim = 0.32;
       if (arr[5] === 2) this.knockdownTimer = Math.max(this.knockdownTimer, 0.25);
     }
     syncMesh(dt) {
@@ -121,17 +121,43 @@
       }
       this.mesh.visible = true;
       const ud = this.mesh.userData;
+
+      // Smooth 0.48s Fall-Down & Quick Get-Up Animation!
       if (this.knockdownTimer > 0) {
         if (this.isRemote) this.knockdownTimer = Math.max(0, this.knockdownTimer - dt);
-        // Flat face-down ragdoll flop on the chamber floor!
-        this.mesh.position.set(this.x, this.y + 0.35, this.z);
-        this.mesh.rotation.set(Math.PI * 0.48, this.yaw, 0);
-        ud.legL.rotation.x = 0.35;
-        ud.legR.rotation.x = -0.35;
-        ud.armL.rotation.x = -2.2;
-        ud.armR.rotation.x = -2.0;
+        const total = 0.48;
+        const p = 1 - Math.min(1, this.knockdownTimer / total); // 0 -> 1
+        let tilt = 0;
+        if (p < 0.32) tilt = (p / 0.32) * (Math.PI * 0.46);           // smooth fall down
+        else if (p < 0.65) tilt = Math.PI * 0.46;                     // brief floor hit
+        else tilt = (1 - (p - 0.65) / 0.35) * (Math.PI * 0.46);       // quick scramble back up!
+        const dropOffset = Math.sin(tilt) * 0.38;
+        this.mesh.position.set(this.x, this.y + dropOffset, this.z);
+        this.mesh.rotation.set(tilt, this.yaw, 0);
+        ud.legL.rotation.x = tilt * 0.5;
+        ud.legR.rotation.x = -tilt * 0.45;
+        ud.armL.rotation.x = -tilt * 1.45;
+        ud.armR.rotation.x = -tilt * 1.3;
         return;
       }
+
+      // Expressive Forward Pushing Lunge Animation!
+      if (this.shoveAnim > 0) {
+        this.shoveAnim = Math.max(0, this.shoveAnim - dt);
+        const sp = Math.sin((this.shoveAnim / 0.32) * Math.PI); // smooth out-and-back punch
+        this.mesh.position.set(
+          this.x + Math.sin(this.yaw) * sp * 0.28,
+          this.y,
+          this.z + Math.cos(this.yaw) * sp * 0.28
+        );
+        this.mesh.rotation.set(sp * 0.36, this.yaw, 0);
+        ud.armL.rotation.x = -sp * 1.75;
+        ud.armR.rotation.x = -sp * 1.75;
+        ud.legL.rotation.x = -sp * 0.5;
+        ud.legR.rotation.x = sp * 0.55;
+        return;
+      }
+
       this.mesh.position.set(this.x, this.y, this.z);
       this.mesh.rotation.set(0, this.yaw, 0);
 
@@ -140,14 +166,8 @@
       const swing = Math.sin(this.walkPhase) * Math.min(0.65, spd * 0.12);
       ud.legL.rotation.x = swing;
       ud.legR.rotation.x = -swing;
-      if (this.shoveAnim > 0) {
-        this.shoveAnim -= dt;
-        ud.armL.rotation.x = -1.45;
-        ud.armR.rotation.x = -1.45;
-      } else {
-        ud.armL.rotation.x = -swing * 0.8;
-        ud.armR.rotation.x = swing * 0.8;
-      }
+      ud.armL.rotation.x = -swing * 0.8;
+      ud.armR.rotation.x = swing * 0.8;
     }
   }
 
@@ -223,7 +243,12 @@
     ui.specBar.classList.add("hidden");
     ui.rPanel.classList.toggle("hidden", mode !== "roulette");
     ChamberAudio.init();
-    showToast(`ROUND ${roundNum}: ${info.name}`, 2400);
+    showToast(
+      mode === "laser"
+        ? `ROUND ${roundNum}: LASER SWEEP — CHARGING (2.5s), GET READY TO JUMP!`
+        : `ROUND ${roundNum}: ${info.name}`,
+      2500
+    );
 
     if (mode === "roulette") refreshRouletteUI();
   }
@@ -376,8 +401,8 @@
 
   function performShove(shooter) {
     if (!shooter.alive || shooter.shoveCd > 0 || Minigames.getMode() === "roulette") return;
-    shooter.shoveCd = 0.65;
-    shooter.shoveAnim = 0.25;
+    shooter.shoveCd = 0.55;
+    shooter.shoveAnim = 0.32;
     ChamberAudio.shove();
 
     for (const o of subjects) {
@@ -386,20 +411,20 @@
       const d = Math.hypot(dx, dz);
       if (d < 2.65 && d > 0.01) {
         const nx = dx / d, nz = dz / d;
-        // Short stumble nudge + fall flat on the floor (no huge launch across the map!)
-        const power = 3.6;
+        // Short realistic stumble + fast 0.48s fall-and-get-up animation!
+        const power = 4.2;
         if (o.isRemote && isMultiplayer) {
-          o.knockdownTimer = 1.15;
+          o.knockdownTimer = 0.48;
           ChamberNet.send({ t: "shove", targetId: o.id, dx: nx * power, dz: nz * power });
         } else {
           o.vx = nx * power;
           o.vz = nz * power;
-          o.vy = Math.max(o.vy, 1.4);
-          o.knockdownTimer = 1.15;
+          o.vy = Math.max(o.vy, 1.6);
+          o.knockdownTimer = 0.48;
         }
         World3D.burstSparks(o.x, o.y + 1.1, o.z, 0xfbbf24, 12);
         World3D.addShake(0.28);
-        if (shooter.isPlayer) showToast(`💥 KNOCKED DOWN ${o.name}!`, 1000);
+        if (shooter.isPlayer) showToast(`💥 PUSHED ${o.name}!`, 900);
         if (Minigames.getMode() === "hotcore" && shooter.id === Minigames.getHolderId()) {
           Minigames.setHolder(o.id);
           ChamberAudio.tag();
@@ -637,13 +662,13 @@
   ChamberNet.on("shove", ({ targetId, dx, dz }) => {
     const tgt = subjects.find((s) => s.id === targetId);
     if (tgt && tgt.alive) {
-      tgt.knockdownTimer = 1.15;
+      tgt.knockdownTimer = 0.48;
     }
     if (player && player.id === targetId && player.alive) {
-      player.vx = dx; player.vz = dz; player.vy = Math.max(player.vy, 1.4);
+      player.vx = dx; player.vz = dz; player.vy = Math.max(player.vy, 1.6);
       ChamberAudio.shove();
       World3D.addShake(0.45);
-      showToast("💥 KNOCKED DOWN!", 1200);
+      showToast("💥 PUSHED!", 1000);
     }
   });
 
